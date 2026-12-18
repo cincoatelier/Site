@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Simulador Cinco Atelier</title>
+<meta name="description" content="Estimativa indicativa do custo de decoração, remodelação ou construção, com base na área e nas especificações do projeto.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  /* Layout: coluna única estreita, como uma folha de projeto; rótulos em mono, ficha tipo carimbo no resultado */
+  --bg:#EEF0ED;
+  --surface:#F9FAF8;
+  --ink:#17201C;
+  --muted:#56635D;
+  --line:#CBD2CD;
+  --accent:#1C3F9E;
+  --accent-ink:#FFFFFF;
+  --tint:#E3E9F8;
+  --danger:#A3261A;
+  color-scheme:light;
+  --font-text:'Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#111614;--surface:#19201D;--ink:#E7ECE9;--muted:#9AA7A1;--line:#2C3833;
+    --accent:#8CA6FF;--accent-ink:#0E1530;--tint:#1F2A4A;--danger:#FF9C8F;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111614;--surface:#19201D;--ink:#E7ECE9;--muted:#9AA7A1;--line:#2C3833;
+  --accent:#8CA6FF;--accent-ink:#0E1530;--tint:#1F2A4A;--danger:#FF9C8F;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{
+  margin:0;
+  background:var(--bg);color:var(--ink);
+  font:400 16px/1.5 var(--font-text);
+  padding-block:28px 48px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+.wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:24px}
+.mono{font-family:var(--font-mono)}
+.label{font:500 .72rem/1.3 var(--font-mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+h1{font:700 clamp(1.7rem,6vw,2.4rem)/1.1 var(--font-text);letter-spacing:-.02em;margin:6px 0 10px;text-wrap:balance}
+h2{font:600 1.25rem/1.25 var(--font-text);margin:0 0 4px;text-wrap:balance;outline:none}
+p{margin:0}
+.lead{color:var(--muted);max-width:60ch}
+header{display:flex;flex-direction:column}
+
+.stepper{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;list-style:none;margin:0;padding:0}
+.stepper li{border-top:3px solid var(--line);padding-top:6px;font:500 .68rem/1.2 var(--font-mono);text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.stepper li.done{border-color:var(--ink)}
+.stepper li[aria-current="step"]{border-color:var(--accent);color:var(--ink)}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:20px 18px;display:flex;flex-direction:column;gap:22px}
+.sub{color:var(--muted);font-size:.95rem}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+legend{padding:0;margin-bottom:10px}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.grid.sm{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+
+.opt{display:block;position:relative;cursor:pointer;min-width:0}
+.opt input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.opt .box{display:flex;flex-direction:column;gap:4px;height:100%;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:14px 16px}
+.opt.sm .box{padding:10px 14px;justify-content:center}
+.opt:has(input:checked) .box{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:var(--tint)}
+.opt:has(input:focus-visible) .box{outline:2px solid var(--accent);outline-offset:2px}
+.ot{font-weight:600}
+.od{color:var(--muted);font-size:.88rem;line-height:1.35}
+.oi{font:400 .72rem/1.3 var(--font-mono);color:var(--muted);margin-top:4px}
+
+.field{display:flex;flex-direction:column;gap:8px}
+.area{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+input.num{
+  font:500 1rem/1 var(--font-mono);color:var(--ink);background:var(--bg);
+  border:1px solid var(--line);border-radius:6px;padding:10px 12px;width:110px;
+}
+input.num:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=range]{flex:1 1 180px;min-width:0;accent-color:var(--accent)}
+.unit{font:500 .95rem var(--font-mono);color:var(--muted)}
+.err{color:var(--danger);font-size:.9rem}
+
+.grp{border-top:1px solid var(--ink);padding-top:10px}
+.row{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.grp>.row:first-of-type{border-top:0}
+.row input[type=checkbox]{margin:3px 0 0;width:18px;height:18px;flex:none;accent-color:var(--accent)}
+.row .t{display:flex;flex-direction:column;min-width:0;flex:1}
+.row .n{font-weight:500}
+.row .h{color:var(--muted);font-size:.85rem;line-height:1.35}
+.row.count{cursor:default;align-items:center;justify-content:space-between}
+.stp{display:flex;align-items:center;gap:6px;flex:none}
+.stp input.num{width:60px;text-align:center;padding:9px 6px}
+button.sq{width:40px;height:40px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;font:500 1.2rem/1 var(--font-mono);cursor:pointer}
+
+.nav{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between}
+button.btn{font:600 .95rem/1 var(--font-text);padding:13px 20px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer;min-height:44px}
+button.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.nav .btn:only-child{margin-left:auto}
+
+.result{display:flex;flex-direction:column;gap:6px}
+.figure{font:500 clamp(1.7rem,7.5vw,2.8rem)/1.1 var(--font-mono);letter-spacing:-.02em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.per{font:400 .95rem var(--font-mono);color:var(--muted)}
+.sheet{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--ink);border:1px solid var(--ink)}
+.sheet>div{background:var(--surface);padding:9px 12px;min-width:0}
+.sheet .val{font-weight:600;overflow-wrap:anywhere}
+.lines{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.lines li{padding:10px 0;border-top:1px solid var(--line)}
+.lines li:first-child{border-top:0}
+.lr{display:flex;justify-content:space-between;gap:6px 16px;flex-wrap:wrap;align-items:baseline}
+.ln{min-width:0;flex:1 1 220px}
+.lv{font:400 .88rem var(--font-mono);font-variant-numeric:tabular-nums;color:var(--ink)}
+.track{height:4px;background:var(--line);border-radius:2px;margin-top:8px;overflow:hidden}
+.fill{height:100%;background:var(--accent)}
+.note{font-size:.88rem;color:var(--muted);max-width:64ch}
+.cta{border:1px solid var(--accent);border-radius:8px;padding:18px;display:flex;flex-direction:column;gap:12px;background:var(--tint)}
+.contact{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.contact .mono{font-size:.95rem;overflow-wrap:anywhere}
+button.mini{font:500 .8rem/1 var(--font-text);padding:9px 12px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;min-height:36px}
+textarea.sum{width:100%;min-height:150px;font:400 .85rem/1.45 var(--font-mono);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px}
+input.txt{width:100%;font:400 1rem/1.3 var(--font-text);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px}
+input.txt:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.warn{border:1px dashed var(--danger);color:var(--danger);border-radius:6px;padding:10px 12px;font-size:.9rem}
+a{color:var(--accent)}
+/* Barra superior do site (igual ao index.html: Arquitectura · Design · Portfolio · Ferramentas para o ajudar) */
+.sitebar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 24px;padding-bottom:14px;margin-bottom:18px;border-bottom:1px solid var(--line);font:500 .78rem/1.3 var(--font-mono);text-transform:uppercase;letter-spacing:.08em}
+.sitebar a,.sitebar button{color:var(--ink);text-decoration:none;font:inherit;letter-spacing:inherit;text-transform:inherit;background:none;border:0;padding:8px 0;cursor:pointer}
+.sitebar a:hover,.sitebar button:hover,.sitebar a:focus-visible,.sitebar button:focus-visible{color:var(--accent)}
+.sitebar .brand{font-weight:600}
+.sitebar ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:0 26px}
+.sitebar li{position:relative}
+.sitebar .dd{display:none;position:absolute;left:0;top:100%;z-index:20;min-width:290px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 14px;flex-direction:column;gap:0;text-transform:none;letter-spacing:0;font-size:.85rem}
+.sitebar .dd a{display:block;padding:9px 0;border-top:1px solid var(--line)}
+.sitebar .dd li:first-child a{border-top:0}
+.sitebar .dd a[aria-current="page"]{color:var(--accent);font-weight:600}
+.sitebar li.has:hover>.dd,.sitebar li.has:focus-within>.dd,.sitebar li.has.open>.dd{display:flex}
+@media (max-width:560px){.sitebar .dd{position:static;margin-bottom:6px}}
+footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap:2px}
+@media (prefers-reduced-motion:no-preference){.fill{transition:width .3s ease}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <nav class="sitebar" aria-label="Site">
+      <a class="brand" href="index.html">cinco atelier</a>
+      <ul>
+        <li class="has"><button type="button" aria-expanded="false" aria-haspopup="true">Arquitectura</button>
+          <ul class="dd"><li><a href="index.html#arquitectura">Arquitectura</a></li></ul></li>
+        <li class="has"><button type="button" aria-expanded="false" aria-haspopup="true">Design</button>
+          <ul class="dd"><li><a href="index.html#design">Design</a></li></ul></li>
+        <li class="has"><button type="button" aria-expanded="false" aria-haspopup="true">Portfolio</button>
+          <ul class="dd"><li><a href="index.html#portfolio">Portfolio</a></li></ul></li>
+        <li class="has"><button type="button" aria-expanded="false" aria-haspopup="true">Ferramentas para o ajudar</button>
+          <ul class="dd">
+            <li><a href="questionario.html">Quiz - Qual o teu estilo</a></li>
+            <li><a href="analiseplanta.html">Questionário para análise inicial da sua planta</a></li>
+            <li><a href="simuladorcustos.html" aria-current="page">Simulador de custos de obra/remodelação</a></li>
+          </ul></li>
+      </ul>
+    </nav>
+    <span class="label">Cinco Atelier · Lisboa</span>
+    <h1>Quanto custa o seu projeto?</h1>
+    <p class="lead">Responda a algumas perguntas e receba uma estimativa indicativa para decoração, remodelação ou construção.</p>
+  </header>
+  <ol class="stepper" id="stepper" aria-label="Progresso"></ol>
+  <main class="panel" id="stage"></main>
+  <footer>
+    <span>Estamos juntos para alcançar a sua identidade no seu espaço.</span>
+    <span class="label">Cinco Atelier</span>
+  </footer>
+</div>
+
+<script>
+(function(){
+// Ligação ao Google Forms: cada pedido fica numa folha de cálculo. Preencher depois de criar o formulário.
+const CONFIG={
+  formUrl:'',   // ex.: https://docs.google.com/forms/d/e/XXXXXXXXXXXX/formResponse
+  fields:{nome:'',email:'',telefone:'',intervencao:'',area:'',estimativa:'',resumo:''}, // ex.: 'entry.1234567890'
+  privacyUrl:'politica-privacidade.html' // link da política de privacidade (opcional)
+};
+const CONFIGURED=!!CONFIG.formUrl&&Object.keys(CONFIG.fields).every(function(k){return !!CONFIG.fields[k];});
+/*PURE-START*/
+// Todos os preços são em euros, sem IVA. Edite aqui os valores por m² (lo = mínimo, hi = máximo).
+const LOC={
+  grandes:{nome:'Lisboa, Porto e arredores',f:1.00},
+  litoral:{nome:'Outras cidades e litoral',f:0.92},
+  interior:{nome:'Interior',f:0.85}
+};
+const QUAL={
+  essencial:{nome:'Essencial',desc:'Materiais corretos, soluções simples',f:0.85},
+  intermedio:{nome:'Intermédio',desc:'Boa relação entre qualidade e custo',f:1.00},
+  superior:{nome:'Superior',desc:'Materiais nobres, detalhe e desenho à medida',f:1.35}
+};
+const COND={
+  bom:{nome:'Bom estado',desc:'Só precisa de renovação',f:0.90},
+  razoavel:{nome:'Estado razoável',desc:'Desgaste normal e algumas reparações',f:1.00},
+  degradado:{nome:'Degradado',desc:'Humidades, instalações antigas, reparações maiores',f:1.20}
+};
+const METODO={
+  tradicional:{nome:'Tradicional',desc:'Betão armado e alvenaria',f:1.00},
+  lsf:{nome:'Light steel frame',desc:'Estrutura leve em aço, obra mais rápida',f:0.92},
+  madeira:{nome:'Madeira',desc:'Estrutura em madeira',f:1.08}
+};
+// kind: m2 = preço por m² | unit = valor fixo | count = valor fixo por unidade | pct = % do valor da obra
+const TIPOS={
+  decoracao:{
+    nome:'Decoração',desc:'Dar identidade ao espaço, sem obras.',inclui:'Mobiliário, iluminação, têxteis',
+    base:null,
+    specs:[
+      {id:'proj',g:'Conceito',nome:'Projeto de decoração e moodboard',kind:'m2',lo:20,hi:40,def:true},
+      {id:'mob',g:'Peças',nome:'Mobiliário (sala, quartos, zonas de estar)',kind:'m2',lo:120,hi:260,def:true},
+      {id:'ilum',g:'Peças',nome:'Iluminação decorativa',kind:'m2',lo:15,hi:35,def:true},
+      {id:'tex',g:'Peças',nome:'Cortinados, estores e têxteis',kind:'m2',lo:15,hi:35,def:true},
+      {id:'arte',g:'Peças',nome:'Arte, objetos e plantas',kind:'m2',lo:8,hi:20},
+      {id:'pint',g:'Acabamentos',nome:'Pintura e acabamentos decorativos de parede',kind:'m2',lo:12,hi:25},
+      {id:'pap',g:'Acabamentos',nome:'Papel de parede e revestimentos decorativos',kind:'m2',lo:10,hi:25},
+      {id:'inst',g:'Serviço',nome:'Montagem e styling final',kind:'m2',lo:8,hi:15}
+    ]
+  },
+  remodelacao:{
+    nome:'Remodelação',desc:'Renovar um espaço existente, com obra.',inclui:'Redes, pavimentos, cozinhas, casas de banho',
+    base:{nome:'Trabalhos preparatórios, estaleiro e limpeza final',lo:10,hi:14},
+    specs:[
+      {id:'aguas',g:'Redes e infraestruturas',nome:'Nova rede de águas',hint:'Tubagens, ligações e apoio de construção civil',kind:'m2',lo:15,hi:20,def:true},
+      {id:'esgotos',g:'Redes e infraestruturas',nome:'Nova rede de esgotos',hint:'Colunas, ramais, sifões e apoio de construção civil',kind:'m2',lo:11,hi:15,def:true},
+      {id:'eletrica',g:'Redes e infraestruturas',nome:'Nova rede elétrica',hint:'Quadro, circuitos, tomadas e aparelhagem, sem candeeiros',kind:'m2',lo:35,hi:46,def:true},
+      {id:'ited',g:'Redes e infraestruturas',nome:'ITED',hint:'Infraestrutura de telecomunicações, fibra e tomadas de dados',kind:'m2',lo:8,hi:15,def:true},
+      {id:'clim_pre',g:'Redes e infraestruturas',nome:'Pré-instalação de climatização',hint:'Tubagem e preparação para ar condicionado, sem aparelhos. Não se soma à climatização completa',kind:'m2',lo:23,hi:30,excl:'clim'},
+      {id:'clim',g:'Redes e infraestruturas',nome:'Climatização completa',hint:'Ar condicionado ou piso radiante, com aparelhos. Não se soma à pré-instalação',kind:'m2',lo:70,hi:140,excl:'clim_pre'},
+      {id:'isol',g:'Redes e infraestruturas',nome:'Isolamento térmico e acústico',kind:'m2',lo:15,hi:30},
+      {id:'demol',g:'Obra e acabamentos',nome:'Demolições e remoção de entulho',hint:'Paredes, pavimentos, loiças e desmonte de instalações',kind:'m2',lo:34,hi:46,def:true},
+      {id:'alven',g:'Obra e acabamentos',nome:'Alvenarias e argamassas',hint:'Novas divisórias, betonilhas, remates e impermeabilização',kind:'m2',lo:35,hi:47},
+      {id:'carp',g:'Obra e acabamentos',nome:'Carpintarias',hint:'Portas, aduelas, ferragens e porta de entrada',kind:'m2',lo:31,hi:60},
+      {id:'pav',g:'Obra e acabamentos',nome:'Pavimentos',hint:'Flutuante, cerâmico ou microcimento, com rodapés',kind:'m2',lo:52,hi:70,def:true},
+      {id:'paredes',g:'Obra e acabamentos',nome:'Revestimentos de paredes',hint:'Azulejo e microcimento',kind:'m2',lo:35,hi:47},
+      {id:'tetos',g:'Obra e acabamentos',nome:'Tetos falsos e reparação de tetos',kind:'m2',lo:10,hi:13},
+      {id:'pint',g:'Obra e acabamentos',nome:'Pinturas',hint:'Paredes, tetos e carpintarias',kind:'m2',lo:38,hi:51,def:true},
+      {id:'caix',g:'Obra e acabamentos',nome:'Caixilharia nova com vidro duplo',kind:'m2',lo:70,hi:150},
+      {id:'banhos',g:'Casas de banho e cozinha',nome:'Equipamento de casas de banho',hint:'Quantidade. Loiças, móvel, torneiras e vidro de duche',kind:'count',lo:850,hi:1900,def:1},
+      {id:'cozinha_mont',g:'Casas de banho e cozinha',nome:'Montagem de cozinha',hint:'Móveis e eletrodomésticos fornecidos por si. Não se soma à cozinha completa',kind:'unit',lo:650,hi:1000,excl:'cozinha'},
+      {id:'cozinha',g:'Casas de banho e cozinha',nome:'Cozinha nova fornecida e montada',hint:'Móveis, bancada e eletrodomésticos. Não se soma à montagem',kind:'unit',lo:7000,hi:16000,def:true,excl:'cozinha_mont'},
+      {id:'projlic',g:'Serviços',nome:'Projeto e licenciamento',kind:'pct',lo:6,hi:10},
+      {id:'fisc',g:'Serviços',nome:'Acompanhamento e fiscalização de obra',kind:'pct',lo:3,hi:6}
+    ]
+  },
+  construcao:{
+    nome:'Construção',desc:'Casa ou edifício novo, de raiz.',inclui:'Estrutura, envolvente, instalações',
+    base:{nome:'Construção base (estrutura, alvenarias, cobertura e instalações gerais)',lo:950,hi:1300},
+    specs:[
+      {id:'clim',g:'Instalações e conforto',nome:'Climatização (AVAC)',kind:'m2',lo:70,hi:130,def:true},
+      {id:'solar',g:'Instalações e conforto',nome:'Painéis solares e bomba de calor',kind:'m2',lo:35,hi:70,def:true},
+      {id:'dom',g:'Instalações e conforto',nome:'Domótica',kind:'m2',lo:20,hi:45},
+      {id:'caix',g:'Instalações e conforto',nome:'Caixilharia de alto desempenho',kind:'m2',lo:50,hi:110},
+      {id:'pav',g:'Acabamentos',nome:'Pavimentos e revestimentos de acabamento',kind:'m2',lo:60,hi:140,def:true},
+      {id:'carp',g:'Acabamentos',nome:'Carpintarias (portas interiores e roupeiros)',kind:'m2',lo:45,hi:100},
+      {id:'banhos',g:'Acabamentos',nome:'Casas de banho completas',hint:'Quantidade',kind:'count',lo:5000,hi:10000,def:2},
+      {id:'cozinha',g:'Acabamentos',nome:'Cozinha equipada',kind:'unit',lo:9000,hi:20000,def:true},
+      {id:'piscina',g:'Exterior',nome:'Piscina',kind:'unit',lo:22000,hi:40000},
+      {id:'projlic',g:'Serviços',nome:'Projeto de arquitetura, especialidades e licenciamento',kind:'pct',lo:6,hi:10,def:true},
+      {id:'fisc',g:'Serviços',nome:'Acompanhamento e fiscalização de obra',kind:'pct',lo:3,hi:5,def:true}
+    ]
+  }
+};
+function round100(x){return Math.max(100,Math.round(x/100)*100);}
+function defaults(tipo){
+  const sel={},counts={};
+  TIPOS[tipo].specs.forEach(function(sp){
+    if(sp.kind==='count'){counts[sp.id]=sp.def||0;}
+    else if(sp.def){sel[sp.id]=true;}
+  });
+  return {sel:sel,counts:counts};
+}
+function compute(s){
+  const T=TIPOS[s.tipo];
+  const k=LOC[s.loc].f*QUAL[s.qual].f;
+  const cond=s.tipo==='remodelacao'?COND[s.cond].f:1;
+  const met=s.tipo==='construcao'?METODO[s.metodo].f:1;
+  const area=Math.max(0,+s.area||0);
+  const raw=[];
+  if(T.base){raw.push({nome:T.base.nome,lo:T.base.lo*area*k*cond*met,hi:T.base.hi*area*k*cond*met});}
+  T.specs.forEach(function(sp){
+    if(sp.kind==='m2'&&s.sel[sp.id]){raw.push({nome:sp.nome,lo:sp.lo*area*k*cond,hi:sp.hi*area*k*cond});}
+    else if(sp.kind==='unit'&&s.sel[sp.id]){raw.push({nome:sp.nome,lo:sp.lo*k,hi:sp.hi*k});}
+    else if(sp.kind==='count'){
+      const n=s.counts[sp.id]||0;
+      if(n>0){raw.push({nome:sp.nome+' ('+n+')',lo:sp.lo*n*k,hi:sp.hi*n*k});}
+    }
+  });
+  const subLo=raw.reduce(function(a,l){return a+l.lo;},0);
+  const subHi=raw.reduce(function(a,l){return a+l.hi;},0);
+  T.specs.forEach(function(sp){
+    if(sp.kind==='pct'&&s.sel[sp.id]&&subHi>0){raw.push({nome:sp.nome,lo:subLo*sp.lo/100,hi:subHi*sp.hi/100});}
+  });
+  const lines=raw.map(function(l){return {nome:l.nome,lo:round100(l.lo),hi:round100(l.hi)};});
+  const lo=lines.reduce(function(a,l){return a+l.lo;},0);
+  const hi=lines.reduce(function(a,l){return a+l.hi;},0);
+  return {lines:lines,lo:lo,hi:hi,area:area,perLo:area>0?Math.round(lo/area):0,perHi:area>0?Math.round(hi/area):0};
+}
+/*PURE-END*/
+
+const fmt=function(n){return new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(n);};
+const esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
+const $=function(id){return document.getElementById(id);};
+const stage=$('stage'),stepper=$('stepper');
+const STEPS=['Tipo','Espaço','Detalhes','Contacto','Valor'];
+const state=Object.assign({step:1,tipo:'remodelacao',area:80,loc:'grandes',qual:'intermedio',cond:'razoavel',metodo:'tradicional',lead:{nome:'',email:'',telefone:'',consent:false}},defaults('remodelacao'));
+
+function radioCards(key,obj,small){
+  return Object.keys(obj).map(function(k){
+    const v=obj[k];
+    return '<label class="opt'+(small?' sm':'')+'"><input type="radio" name="'+key+'" data-key="'+key+'" value="'+k+'"'+(state[key]===k?' checked':'')+'>'+
+      '<span class="box"><span class="ot">'+esc(v.nome)+'</span>'+(v.desc?'<span class="od">'+esc(v.desc)+'</span>':'')+'</span></label>';
+  }).join('');
+}
+function nav(back,next){
+  return '<div class="nav">'+(back?'<button type="button" class="btn ghost" data-act="back">Voltar</button>':'')+
+    '<button type="button" class="btn" data-act="next">'+next+'</button></div>';
+}
+
+function stepTipo(){
+  const cards=Object.keys(TIPOS).map(function(k){
+    const t=TIPOS[k];
+    return '<label class="opt"><input type="radio" name="tipo" data-key="tipo" value="'+k+'"'+(state.tipo===k?' checked':'')+'>'+
+      '<span class="box"><span class="ot">'+esc(t.nome)+'</span><span class="od">'+esc(t.desc)+'</span><span class="oi">'+esc(t.inclui)+'</span></span></label>';
+  }).join('');
+  return '<div><h2>Que tipo de intervenção pretende?</h2><p class="sub">Escolha a que mais se aproxima. Pode refazer a simulação as vezes que quiser.</p></div>'+
+    '<fieldset><legend class="label">Intervenção</legend><div class="grid">'+cards+'</div></fieldset>'+nav(false,'Continuar');
+}
+function stepEspaco(){
+  let extra='';
+  if(state.tipo==='remodelacao'){extra='<fieldset><legend class="label">Estado atual do imóvel</legend><div class="grid">'+radioCards('cond',COND)+'</div></fieldset>';}
+  if(state.tipo==='construcao'){extra='<fieldset><legend class="label">Sistema construtivo</legend><div class="grid">'+radioCards('metodo',METODO)+'</div></fieldset>';}
+  const a=Math.min(Math.max(state.area||10,10),500);
+  return '<div><h2>Fale-nos do espaço</h2>'+(state.tipo==='construcao'?'':'<p class="sub">Indique apenas a área onde vai intervir. A estimativa é calculada a partir dela.</p>')+'</div>'+
+    '<div class="field"><label class="label" for="area">'+(state.tipo==='construcao'?'Área de intervenção':'Área a intervir')+'</label>'+
+    '<div class="area"><input class="num" id="area" type="number" inputmode="decimal" min="5" max="5000" step="1" value="'+(state.area||'')+'"><span class="unit">m²</span>'+
+    '<input id="areaRange" type="range" min="10" max="500" step="5" value="'+a+'" aria-label="Área em metros quadrados"></div>'+
+    (state.tipo==='construcao'?'':'<p class="sub">Casa toda: indique a área total da casa. Só uma cozinha: indique apenas a área da cozinha. Vários espaços: some a área de cada um.</p>')+
+    '<p class="err" id="areaErr" hidden>Indique uma área de pelo menos 5 m².</p></div>'+
+    '<fieldset><legend class="label">Localização</legend><div class="grid sm">'+radioCards('loc',LOC,true)+'</div></fieldset>'+
+    '<fieldset><legend class="label">Nível de acabamentos</legend><div class="grid">'+radioCards('qual',QUAL)+'</div></fieldset>'+
+    extra+nav(true,'Continuar');
+}
+function specRow(sp){
+  if(sp.kind==='count'){
+    const n=state.counts[sp.id]||0;
+    return '<div class="row count"><div class="t"><span class="n">'+esc(sp.nome)+'</span><span class="h">'+esc(sp.hint||'')+'</span></div>'+
+      '<div class="stp"><button type="button" class="sq" data-act="dec" data-id="'+sp.id+'" aria-label="Menos">−</button>'+
+      '<input class="num" id="cnt-'+sp.id+'" type="number" inputmode="numeric" min="0" max="10" value="'+n+'" data-count="'+sp.id+'" aria-label="'+esc(sp.nome)+'">'+
+      '<button type="button" class="sq" data-act="inc" data-id="'+sp.id+'" aria-label="Mais">+</button></div></div>';
+  }
+  const hint=sp.kind==='pct'?'Cerca de '+sp.lo+'–'+sp.hi+' % do valor da obra':(sp.hint||'');
+  return '<label class="row"><input type="checkbox" data-spec="'+sp.id+'"'+(state.sel[sp.id]?' checked':'')+'>'+
+    '<span class="t"><span class="n">'+esc(sp.nome)+'</span>'+(hint?'<span class="h">'+esc(hint)+'</span>':'')+'</span></label>';
+}
+function stepDetalhes(){
+  const T=TIPOS[state.tipo];
+  let html='',cur=null;
+  T.specs.forEach(function(sp){
+    if(sp.g!==cur){
+      if(cur!==null){html+='</fieldset>';}
+      html+='<fieldset class="grp"><legend class="label">'+esc(sp.g)+'</legend>';
+      cur=sp.g;
+    }
+    html+=specRow(sp);
+  });
+  if(cur!==null){html+='</fieldset>';}
+  return '<div><h2>O que inclui a '+(state.tipo==='construcao'?'construção':state.tipo==='remodelacao'?'remodelação':'decoração')+'?</h2>'+
+    '<p class="sub">Marque o que faz parte do projeto. Já deixámos selecionado o que é mais comum.</p></div>'+
+    html+'<p class="err" id="specErr" hidden>Escolha pelo menos um item para calcular a estimativa.</p>'+nav(true,'Continuar');
+}
+function setLead(t){
+  state.lead[t.dataset.lead]=t.type==='checkbox'?t.checked:t.value;
+  const e=$('leadErr');if(e){e.hidden=true;}
+}
+function stepContacto(){
+  const L=state.lead;
+  const priv=CONFIG.privacyUrl?' <a href="'+esc(CONFIG.privacyUrl)+'" target="_blank" rel="noopener">Política de privacidade</a>.':'';
+  return '<div><h2>Para onde enviamos a sua estimativa?</h2><p class="sub">Deixe os seus contactos para ver o valor. Falamos consigo apenas sobre o seu projeto.</p></div>'+
+    (CONFIGURED?'':'<p class="warn" role="note">Modo de teste: os contactos ainda não estão a ser guardados.</p>')+
+    '<div class="field"><label class="label" for="lNome">Nome</label><input class="txt" id="lNome" type="text" autocomplete="name" data-lead="nome" value="'+esc(L.nome)+'"></div>'+
+    '<div class="field"><label class="label" for="lEmail">E-mail</label><input class="txt" id="lEmail" type="email" inputmode="email" autocomplete="email" data-lead="email" value="'+esc(L.email)+'"></div>'+
+    '<div class="field"><label class="label" for="lTel">Telefone</label><input class="txt" id="lTel" type="tel" inputmode="tel" autocomplete="tel" data-lead="telefone" value="'+esc(L.telefone)+'"></div>'+
+    '<div class="hp" aria-hidden="true"><label>Website<input id="lSite" type="text" tabindex="-1" autocomplete="off"></label></div>'+
+    '<label class="row"><input type="checkbox" id="lConsent" data-lead="consent"'+(L.consent?' checked':'')+'><span class="t"><span class="n">Autorizo o Cinco Atelier a contactar-me sobre este projeto.</span><span class="h">Os dados são usados apenas para esse fim.'+priv+'</span></span></label>'+
+    '<p class="err" id="leadErr" role="alert" hidden></p>'+nav(true,'Ver estimativa');
+}
+async function submit(btn){
+  const L=state.lead,err=$('leadErr');
+  const show=function(m,id){err.textContent=m;err.hidden=false;if(id){$(id).focus();}};
+  const nome=L.nome.trim(),email=L.email.trim(),tel=L.telefone.replace(/[\s.\-()]/g,'');
+  if(nome.length<2){show('Indique o seu nome.','lNome');return;}
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){show('Indique um e-mail válido.','lEmail');return;}
+  if(!/^(\+|00)?\d{9,15}$/.test(tel)){show('Indique um telefone válido, por exemplo 912 345 678.','lTel');return;}
+  if(!L.consent){show('Para ver a estimativa, aceite ser contactado.','lConsent');return;}
+  err.hidden=true;
+  if($('lSite').value){go(5);return;}
+  if(CONFIGURED){
+    const r=compute(state),F=CONFIG.fields,body=new URLSearchParams();
+    body.append(F.nome,nome);
+    body.append(F.email,email);
+    body.append(F.telefone,L.telefone.trim());
+    body.append(F.intervencao,TIPOS[state.tipo].nome);
+    body.append(F.area,String(r.area));
+    body.append(F.estimativa,fmt(r.lo)+' a '+fmt(r.hi));
+    body.append(F.resumo,summaryText(r));
+    btn.disabled=true;btn.textContent='A enviar…';
+    try{
+      await fetch(CONFIG.formUrl,{method:'POST',mode:'no-cors',body:body});
+    }catch(e){
+      btn.disabled=false;btn.textContent='Ver estimativa';
+      show('Não foi possível enviar neste momento. Verifique a ligação e tente de novo.');
+      return;
+    }
+  }
+  go(5);
+}
+function summaryText(r){
+  const T=TIPOS[state.tipo];
+  const out=['Estimativa Cinco Atelier: '+T.nome,
+    'Área: '+r.area+' m² | '+LOC[state.loc].nome+' | Acabamentos '+QUAL[state.qual].nome.toLowerCase(),
+    'Intervalo estimado: '+fmt(r.lo)+' a '+fmt(r.hi)+' (sem IVA, a taxa pode ser de 6 % ou de 23 %)',''];
+  r.lines.forEach(function(l){out.push('- '+l.nome+': '+fmt(l.lo)+' a '+fmt(l.hi));});
+  return out.join('\n');
+}
+function stepResultado(){
+  const r=compute(state),T=TIPOS[state.tipo];
+  const avg=(r.lo+r.hi)/2||1;
+  const rows=r.lines.map(function(l){
+    const w=Math.max(2,Math.round(((l.lo+l.hi)/2)/avg*100));
+    return '<li><div class="lr"><span class="ln">'+esc(l.nome)+'</span><span class="lv">'+fmt(l.lo)+' – '+fmt(l.hi)+'</span></div>'+
+      '<div class="track"><div class="fill" style="width:'+Math.min(w,100)+'%"></div></div></li>';
+  }).join('');
+  const date=new Date().toLocaleDateString('pt-PT',{day:'numeric',month:'long',year:'numeric'});
+  let cells='<div><div class="label">Intervenção</div><div class="val">'+esc(T.nome)+'</div></div>'+
+    '<div><div class="label">'+(state.tipo==='construcao'?'Área':'Área a intervir')+'</div><div class="val">'+esc(String(r.area))+' m²</div></div>'+
+    '<div><div class="label">Localização</div><div class="val">'+esc(LOC[state.loc].nome)+'</div></div>'+
+    '<div><div class="label">Acabamentos</div><div class="val">'+esc(QUAL[state.qual].nome)+'</div></div>';
+  if(state.tipo==='remodelacao'){cells+='<div><div class="label">Imóvel</div><div class="val">'+esc(COND[state.cond].nome)+'</div></div>';}
+  if(state.tipo==='construcao'){cells+='<div><div class="label">Sistema</div><div class="val">'+esc(METODO[state.metodo].nome)+'</div></div>';}
+  cells+='<div><div class="label">Data</div><div class="val">'+esc(date)+'</div></div>';
+  const first=esc((state.lead.nome||'').trim().split(/\s+/)[0]||'');
+  const thanks='Obrigado'+(first?', '+first:'')+'.'+(CONFIGURED?' O Cinco Atelier recebeu o seu pedido e entrará em contacto.':'');
+  return '<p class="sub">'+thanks+'</p><div class="result"><span class="label">Estimativa indicativa, sem IVA</span>'+
+    '<div class="figure">'+fmt(r.lo)+' – '+fmt(r.hi)+'</div>'+
+    '<div class="per">cerca de '+fmt(r.perLo)+' a '+fmt(r.perHi)+' por m²</div>'+
+    '<div class="per">Valores sem IVA. A taxa aplicável pode ser de 6 % ou de 23 %, consoante vários fatores.</div></div>'+
+    '<div class="sheet">'+cells+'</div>'+
+    '<div><h2>Como chegámos a este valor</h2><ul class="lines">'+rows+'</ul></div>'+
+    '<p class="note">Valores indicativos e não vinculativos, calculados por área e nível de acabamentos. O custo final depende do levantamento no local, do projeto e dos materiais escolhidos.</p>'+
+    '<div class="cta"><div><h2>Quer um valor fechado para o seu espaço?</h2><p class="sub">Fale com o Cinco Atelier e partimos desta simulação.</p></div>'+
+    '<div class="contact"><span class="label">Telemóvel</span><span class="mono" id="ctPhone">91 420 69 20</span><button type="button" class="mini" data-act="copyel" data-el="ctPhone">Copiar</button></div>'+
+    '<div class="contact"><span class="label">Email</span><span class="mono" id="ctMail">cincoatelier@gmail.com</span><button type="button" class="mini" data-act="copyel" data-el="ctMail">Copiar</button></div></div>'+
+    '<textarea class="sum" id="sumTxt" readonly hidden aria-label="Resumo da estimativa"></textarea>'+
+    '<div class="nav"><button type="button" class="btn ghost" data-act="adjust">Ajustar</button>'+
+    '<button type="button" class="btn ghost" data-act="copysum">Copiar resumo</button>'+
+    '<button type="button" class="btn" data-act="restart">Nova simulação</button></div>';
+}
+function render(moved){
+  stepper.innerHTML=STEPS.map(function(n,i){
+    return '<li'+(i+1<state.step?' class="done"':'')+(i+1===state.step?' aria-current="step"':'')+'>'+n+'</li>';
+  }).join('');
+  stage.innerHTML=[stepTipo,stepEspaco,stepDetalhes,stepContacto,stepResultado][state.step-1]();
+  
+  if(moved){
+    const h=stage.querySelector('h2');
+    if(h){h.tabIndex=-1;h.focus({preventScroll:true});}
+    stepper.scrollIntoView({block:'start'});
+  }
+}
+function go(n){state.step=n;render(true);}
+function next(){
+  if(state.step===2&&!(state.area>=5)){
+    $('areaErr').hidden=false;$('area').focus();return;
+  }
+  if(state.step===3&&compute(state).lines.length===0){
+    $('specErr').hidden=false;return;
+  }
+  go(state.step+1);
+}
+function setCount(id,v){
+  const n=Math.min(10,Math.max(0,parseInt(v,10)||0));
+  state.counts[id]=n;
+  return n;
+}
+function flash(btn,txt){
+  const old=btn.textContent;btn.textContent=txt;
+  setTimeout(function(){btn.textContent=old;},1600);
+}
+function copyEl(btn,id){
+  const el=$(id);
+  const text=el.textContent;
+  const sel=function(){const r=document.createRange();r.selectNodeContents(el);const s=window.getSelection();s.removeAllRanges();s.addRange(r);};
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){flash(btn,'Copiado');},function(){sel();flash(btn,'Selecionado');});
+  }else{sel();flash(btn,'Selecionado');}
+}
+function copySummary(btn){
+  const ta=$('sumTxt');
+  const text=summaryText(compute(state));
+  const reveal=function(){ta.value=text;ta.hidden=false;ta.focus();ta.select();flash(btn,'Selecionado');};
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){flash(btn,'Copiado');},reveal);
+  }else{reveal();}
+}
+
+stage.addEventListener('change',function(e){
+  const t=e.target;
+  if(t.dataset.lead){setLead(t);return;}
+  if(t.dataset.key){
+    state[t.dataset.key]=t.value;
+    if(t.dataset.key==='tipo'){Object.assign(state,defaults(t.value));}
+    
+  }else if(t.dataset.spec){
+    state.sel[t.dataset.spec]=t.checked;
+    const spx=TIPOS[state.tipo].specs.filter(function(x){return x.id===t.dataset.spec;})[0];
+    if(t.checked&&spx&&spx.excl){
+      state.sel[spx.excl]=false;
+      const ox=stage.querySelector('[data-spec="'+spx.excl+'"]');
+      if(ox){ox.checked=false;}
+    }
+    const err=$('specErr');if(err){err.hidden=true;}
+    
+  }
+});
+stage.addEventListener('input',function(e){
+  const t=e.target;
+  if(t.dataset.lead){setLead(t);return;}
+  if(t.id==='area'){
+    state.area=parseFloat(t.value)||0;
+    const r=$('areaRange');if(r){r.value=Math.min(Math.max(state.area,10),500);}
+    const err=$('areaErr');if(err&&state.area>=5){err.hidden=true;}
+    
+  }else if(t.id==='areaRange'){
+    state.area=+t.value;$('area').value=t.value;
+    const err=$('areaErr');if(err){err.hidden=true;}
+    
+  }else if(t.dataset.count){
+    setCount(t.dataset.count,t.value);
+  }
+});
+stage.addEventListener('click',function(e){
+  const b=e.target.closest('[data-act]');
+  if(!b){return;}
+  const a=b.dataset.act;
+  if(a==='next'){next();}
+  else if(a==='back'){go(state.step-1);}
+  else if(a==='adjust'){go(3);}
+  else if(a==='submit'){submit(b);}
+  else if(a==='restart'){Object.assign(state,defaults(state.tipo));go(1);}
+  else if(a==='inc'||a==='dec'){
+    const n=setCount(b.dataset.id,(state.counts[b.dataset.id]||0)+(a==='inc'?1:-1));
+    $('cnt-'+b.dataset.id).value=n;
+  }
+  else if(a==='copyel'){copyEl(b,b.dataset.el);}
+  else if(a==='copysum'){copySummary(b);}
+});
+render(false);
+})();
+</script>
+<script>
+// Menu da barra superior: abre/fecha ao toque (no computador abre ao passar o cursor)
+(function(){
+  var items=document.querySelectorAll('.sitebar li.has');
+  items.forEach(function(li){
+    var b=li.querySelector('button');
+    b.addEventListener('click',function(e){
+      var open=li.classList.contains('open');
+      items.forEach(function(o){o.classList.remove('open');o.querySelector('button').setAttribute('aria-expanded','false');});
+      if(!open){li.classList.add('open');b.setAttribute('aria-expanded','true');}
+      e.stopPropagation();
+    });
+  });
+  document.addEventListener('click',function(){items.forEach(function(o){o.classList.remove('open');o.querySelector('button').setAttribute('aria-expanded','false');});});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'){items.forEach(function(o){o.classList.remove('open');});}});
+})();
+</script>
+</body>
+</html>
